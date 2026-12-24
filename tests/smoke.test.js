@@ -1,19 +1,36 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 
-test('API source exposes health and readiness routes', async () => {
-  const { readFile } = await import('node:fs/promises');
+test('API source exposes public, admin and health routes', async () => {
   const source = await readFile(new URL('../server/app.js', import.meta.url), 'utf8');
-  assert.match(source, /app\.get\('\/healthz'/);
-  assert.match(source, /app\.get\('\/readyz'/);
-  assert.match(source, /app\.post\('\/api\/bookings'/);
-  assert.match(source, /app\.post\('\/api\/orders'/);
+  for (const route of [
+    /app\.get\('\/healthz'/,
+    /app\.get\('\/readyz'/,
+    /app\.get\('\/api\/products'/,
+    /app\.post\('\/api\/bookings'/,
+    /app\.post\('\/api\/orders'/,
+    /app\.post\('\/api\/admin\/login'/
+  ]) assert.match(source, route);
 });
 
-test('database schema contains core commerce entities', async () => {
-  const { readFile } = await import('node:fs/promises');
+test('booking endpoint serializes same-item requests and rejects overlaps', async () => {
+  const source = await readFile(new URL('../server/app.js', import.meta.url), 'utf8');
+  assert.match(source, /pg_advisory_xact_lock/);
+  assert.match(source, /status IN \('requested','confirmed'\)/);
+  assert.match(source, /return fail\(res, 409/);
+  assert.match(source, /Booking start must be in the future/);
+});
+
+test('database schema contains core entities and does not seed fake catalogue prices', async () => {
   const schema = await readFile(new URL('../db/schema.sql', import.meta.url), 'utf8');
   for (const table of ['admins', 'products', 'bookings', 'orders']) {
     assert.match(schema, new RegExp(`CREATE TABLE IF NOT EXISTS ${table}`));
   }
+  assert.doesNotMatch(schema, /Camera Rental Package|Official T-Shirt/);
+});
+
+test('Vercel API entrypoint exports the Express app', async () => {
+  const source = await readFile(new URL('../api/[...route].js', import.meta.url), 'utf8');
+  assert.match(source, /export default app/);
 });
