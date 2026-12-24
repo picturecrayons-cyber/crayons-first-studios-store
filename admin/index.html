@@ -6,93 +6,53 @@
   <title>Admin Panel | Crayons First Studios</title>
   <link rel="stylesheet" href="../css/style.css">
   <style>
-    .admin-wrap { max-width: 1000px; margin: 40px auto; padding: 20px; background: #111; border-radius: 8px; }
-    table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+    .admin-wrap { max-width: 1100px; margin: 40px auto; padding: 24px; background: #111; border-radius: 8px; }
+    .admin-wrap section { margin: 28px 0; }
+    .admin-table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; margin-top: 14px; min-width: 650px; }
     th, td { border: 1px solid #333; padding: 10px; text-align: left; }
     th { background: #222; color: var(--red); }
-    .form-group { margin-bottom: 15px; }
-    input, select, textarea { width: 100%; padding: 8px; background: #222; color: white; border: 1px solid #444; border-radius: 4px; }
-    .btn { background: var(--red); color: white; border: none; padding: 10px 20px; cursor: pointer; }
+    .form-group, .admin-field { display: block; margin-bottom: 14px; }
+    .form-group input, .form-group select, .form-group textarea, .admin-field input, .admin-field select { width: 100%; padding: 10px; background: #222; color: white; border: 1px solid #444; border-radius: 4px; margin-top: 5px; }
+    .admin-form { max-width: 600px; }
+    [hidden] { display: none !important; }
+    #admin-notice { min-height: 24px; margin: 12px 0; }
   </style>
 </head>
 <body>
-  <header>
-    <div class="container header-inner">
-      <img src="../images/logo.png" alt="Logo" class="logo">
-      <nav>
-        <a href="../index.html">← Back to Store</a>
-      </nav>
+  <header><div class="container header-inner">
+    <img src="../images/logo.png" alt="Crayons Pictures Logo" class="logo">
+    <nav><a href="../index.html">Back to Store</a></nav>
+  </div></header>
+  <main class="admin-wrap">
+    <h1 style="color:var(--red)">Studio Admin</h1>
+    <p id="admin-notice" role="status"></p>
+    <section id="admin-login">
+      <h2>Admin sign in</h2>
+      <form id="admin-login-form" class="admin-form">
+        <label class="admin-field">Email<input id="login-email" type="email" autocomplete="username" required></label>
+        <label class="admin-field">Password<input id="login-password" type="password" autocomplete="current-password" required></label>
+        <button class="btn" type="submit">Sign in</button>
+      </form>
+    </section>
+    <div id="admin-dashboard" hidden>
+      <button id="logout-button" class="btn-sm" type="button">Sign out</button>
+      <section>
+        <h2>Add product</h2>
+        <form id="product-form" class="admin-form">
+          <label class="form-group">Title<input id="product-title" required minlength="2" maxlength="160"></label>
+          <label class="form-group">Category<select id="product-category"><option value="rentals">Rentals</option><option value="studio">Studio</option><option value="marketplace">Marketplace</option><option value="store">E-store</option></select></label>
+          <label class="form-group">Price (₹)<input id="product-price" type="number" min="0" step="0.01" required></label>
+          <label class="form-group">Unit<input id="product-unit" maxlength="40" placeholder="/day"></label>
+          <label class="form-group">Description<textarea id="product-description" rows="3" maxlength="2000"></textarea></label>
+          <button class="btn" type="submit">Save product</button>
+        </form>
+      </section>
+      <section><h2>Products</h2><div class="admin-table-wrap"><table id="products-table"><thead><tr><th>Title</th><th>Category</th><th>Price</th><th>Visibility</th><th>Action</th></tr></thead><tbody></tbody></table></div></section>
+      <section><h2>Booking requests</h2><div class="admin-table-wrap"><table id="bookings-table"><thead><tr><th>Name</th><th>Email</th><th>Item</th><th>Start</th><th>Status</th><th>Action</th></tr></thead><tbody></tbody></table></div></section>
+      <section><h2>Orders</h2><div class="admin-table-wrap"><table id="orders-table"><thead><tr><th>Name</th><th>Email</th><th>Item</th><th>Qty</th><th>Total</th><th>Status</th><th>Action</th></tr></thead><tbody></tbody></table></div></section>
     </div>
-  </header>
-
-  <div class="admin-wrap">
-    <h1 style="color: var(--red);">Admin Panel</h1>
-    <p>Manage products, rentals, bookings & marketplace listings.</p>
-
-    <h2 style="margin-top: 30px;">Add / Edit Product</h2>
-    <form id="product-form">
-      <div class="form-group"><label>Title</label><input type="text" id="title" required></div>
-      <div class="form-group"><label>Category</label>
-        <select id="category">
-          <option>Rentals</option>
-          <option>Studio</option>
-          <option>Marketplace</option>
-          <option>E-store</option>
-        </select>
-      </div>
-      <div class="form-group"><label>Price (₹)</label><input type="number" id="price" required></div>
-      <div class="form-group"><label>Description</label><textarea id="desc" rows="3"></textarea></div>
-      <button type="submit" class="btn">Save Product</button>
-    </form>
-
-    <h2 style="margin-top: 40px;">Current Products</h2>
-    <table id="products-table">
-      <thead><tr><th>Title</th><th>Category</th><th>Price</th><th>Action</th></tr></thead>
-      <tbody></tbody>
-    </table>
-  </div>
-
-  <script>
-    let products = JSON.parse(localStorage.getItem('crayonsProducts')) || [
-      {title: "Camera Rental Package", category: "Rentals", price: 5000},
-      {title: "Studio Space - Full Day", category: "Studio", price: 18000},
-      {title: "Official T-Shirt", category: "E-store", price: 899}
-    ];
-
-    function renderTable() {
-      const tbody = document.querySelector('#products-table tbody');
-      tbody.innerHTML = products.map((p, i) => `
-        <tr>
-          <td>${p.title}</td>
-          <td>${p.category}</td>
-          <td>₹${p.price}</td>
-          <td><button onclick="deleteProduct(${i})" style="background:#c00;color:white;border:none;padding:5px 10px;cursor:pointer;">Delete</button></td>
-        </tr>
-      `).join('');
-    }
-
-    function deleteProduct(i) {
-      products.splice(i, 1);
-      localStorage.setItem('crayonsProducts', JSON.stringify(products));
-      renderTable();
-    }
-
-    document.getElementById('product-form').addEventListener('submit', e => {
-      e.preventDefault();
-      const newP = {
-        title: document.getElementById('title').value,
-        category: document.getElementById('category').value,
-        price: Number(document.getElementById('price').value),
-        desc: document.getElementById('desc').value
-      };
-      products.push(newP);
-      localStorage.setItem('crayonsProducts', JSON.stringify(products));
-      renderTable();
-      e.target.reset();
-      alert('Product saved!');
-    });
-
-    renderTable();
-  </script>
+  </main>
+  <script src="admin.js"></script>
 </body>
 </html>
