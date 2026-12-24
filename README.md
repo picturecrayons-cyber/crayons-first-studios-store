@@ -35,11 +35,13 @@ Never commit `.env`, credentials, database URLs or JWT secrets.
 - `GET /readyz`: database readiness.
 - `GET /api/products?category=rentals|studio|marketplace|store`: public active catalogue.
 - `POST /api/bookings`: create a booking request. Same-product overlapping requested/confirmed time slots are rejected, including concurrent requests. Staff must still confirm availability and booking acceptance.
-- `POST /api/orders`: create an order enquiry in payment-pending state (no payment is taken).
+- `POST /api/orders`: atomically reserve available store/marketplace stock for 30 minutes and create a payment-pending order; expired unpaid reservations are released on the next order request. No payment is taken.
 - `POST /api/admin/login`: admin sign-in.
 - `GET|POST /api/admin/products`, `PATCH|DELETE /api/admin/products/:id`: admin catalogue management.
 - `GET /api/admin/bookings`, `PATCH /api/admin/bookings/:id/status`: booking management.
 - `GET /api/admin/orders`: order list.
+- `POST /api/seller-applications`: public seller listing application; submissions are private pending review.
+- `GET /api/admin/seller-applications`, `PATCH /api/admin/seller-applications/:id/review`: admin review; approval publishes the submitted listing with the submitted stock quantity.
 
 All admin API routes require a Bearer token. The server uses parameterised SQL, request validation, Helmet security headers, request-size limits and rate limiting.
 
@@ -53,11 +55,11 @@ All admin API routes require a Bearer token. The server uses parameterised SQL, 
 
 - Customer OTP/email verification and notifications are not configured.
 - Razorpay payment creation, signature verification, refunds and webhook reconciliation are not implemented. Orders remain payment-pending; no payment is collected.
-- Seller onboarding, seller-specific listing permissions and listing moderation are not implemented.
-- Inventory/stock reservation and deduction are not implemented. Do not treat an order enquiry as a stock reservation.
+- Seller application intake and admin approval/rejection are implemented. Seller accounts, seller dashboards, seller-specific access, KYC and payout workflows are not implemented.
+- Store/marketplace stock is tracked; order requests reserve stock for 30 minutes. Expired unpaid reservations are released when the next order request is processed. A scheduled expiry worker and stock adjustment audit log are not implemented.
 - Booking requests are conflict-checked but are not confirmed bookings. Staff must review and confirm them.
 - Customer accounts, audit trail, monitoring and production backup/restore verification are not implemented.
 - No catalogue is seeded with placeholder products or prices. Admin must add verified products and prices after the database is connected.
-- Database schema migration and database-backed integration/E2E tests must pass before accepting real customer requests.
+- Database schema migration and database-backed integration/E2E tests must pass before accepting real customer requests. The current CI tests are source-level smoke tests only.
 - No Neon database or Vercel project is currently connected to this repository. The database migration has therefore not been executed against a live database.
 - Production deployment remains on hold until the remaining integrations, security review and complete end-to-end verification pass, followed by explicit release approval.
