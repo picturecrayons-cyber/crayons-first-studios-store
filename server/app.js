@@ -83,7 +83,7 @@ app.get('/api/products', async (req, res, next) => {
     if (category && !['rentals', 'studio', 'marketplace', 'store'].includes(category)) return fail(res, 400, 'Invalid category.');
     const values = category ? [category] : [];
     const result = await pool.query(
-      `SELECT id, title, category, description, price_paise, unit
+      `SELECT id, title, category, description, price_paise, unit, stock_quantity
        FROM products WHERE active = TRUE AND listing_status = 'approved' ${category ? 'AND category = $1' : ''}
        ORDER BY category, title`, values
     );
