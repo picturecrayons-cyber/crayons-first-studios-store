@@ -57,6 +57,25 @@
     </div>
   </section>
 
+  <section id="seller" class="section dark">
+    <div class="container">
+      <h2>Sell on our Marketplace</h2>
+      <p>Submit your product details for review. Listings appear publicly only after approval.</p>
+      <form id="seller-form" class="request-form">
+        <label class="request-field"><span>Seller name</span><input name="sellerName" required minlength="2" maxlength="120"></label>
+        <label class="request-field"><span>Email</span><input name="sellerEmail" type="email" required></label>
+        <label class="request-field"><span>Phone</span><input name="sellerPhone" type="tel" required minlength="7"></label>
+        <label class="request-field"><span>Product title</span><input name="productTitle" required minlength="2" maxlength="160"></label>
+        <label class="request-field"><span>Category</span><select name="category"><option value="marketplace">Marketplace</option><option value="store">E-store</option></select></label>
+        <label class="request-field"><span>Description</span><textarea name="description" maxlength="2000"></textarea></label>
+        <label class="request-field"><span>Asking price (₹)</span><input name="askingPriceRupees" type="number" min="0" step="0.01" required></label>
+        <label class="request-field"><span>Available stock</span><input name="stockQuantity" type="number" min="0" max="1000000" step="1" required></label>
+        <button class="btn" type="submit">Submit listing for review</button>
+        <p id="seller-feedback" role="status"></p>
+      </form>
+    </div>
+  </section>
+
   <footer>
     <div class="container">
       <p>&copy; 2026 Crayons First Studios / Crayons Pictures. All rights reserved.</p>
