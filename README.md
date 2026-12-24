@@ -17,14 +17,14 @@ Storefront and admin workspace for equipment rentals, studio bookings, marketpla
 3. Copy `.env.example` to `.env` and set the environment values.
 4. Create a PostgreSQL database and apply `db/schema.sql` using the database SQL editor, or run `npm run migrate`.
 5. Run `npm run dev`.
-6. Open the storefront and `/admin/index.html` from a static host configured to serve this repository. Set `window.STUDIO_API_URL` before loading the frontend if the API is hosted on a different origin.
+6. Deploy this repository as a separate Vercel project (the project is not yet linked). The included `api/[...route].js` exposes the Express API as a Vercel serverless function while the root HTML/CSS/JS files remain static. Same-origin API calls work without `STUDIO_API_URL`.
 
 ## Environment variables
 
 - `DATABASE_URL`: PostgreSQL connection string. Keep it only in the hosting provider's encrypted environment settings.
 - `JWT_SECRET`: random secret with at least 32 characters.
 - `ADMIN_EMAIL` and `ADMIN_PASSWORD`: first admin account bootstrap values. The admin is created only if the email does not already exist; changing these variables does not reset an existing password.
-- `CORS_ORIGIN`: comma-separated exact storefront/admin origins.
+- `CORS_ORIGIN`: comma-separated exact storefront/admin origins when the frontend and API use different origins; leave unset for same-origin hosting.
 - `PORT`, `NODE_ENV`: runtime settings.
 
 Never commit `.env`, credentials, database URLs or JWT secrets.
@@ -51,8 +51,9 @@ All admin API routes require a Bearer token. The server uses parameterised SQL, 
 
 ## Current MVP limitations
 
-- Booking requests are not real-time availability reservations; staff must confirm them.
+- Booking requests are stored only when the selected item/time range is not already requested or confirmed. Staff must still confirm availability and booking acceptance.
 - Customer OTP/email verification is not yet configured.
 - Razorpay/payment capture, refunds, inventory/stock, booking conflict prevention, customer accounts, notifications, audit trail and production backups are not yet implemented.
+- No catalogue is seeded with placeholder products or prices. Admin must add verified products and prices after the database is connected.
 - Apply the schema and run database-backed integration tests before accepting real customer requests.
 - Production deployment remains on hold until complete end-to-end verification and explicit release approval.
