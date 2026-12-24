@@ -30,3 +30,14 @@ footer { background: #111; text-align: center; padding: 30px 0; color: var(--gra
   nav { margin-top: 15px; }
   .hero h1 { font-size: 2rem; }
 }
+
+.request-overlay { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 18px; background: rgba(0,0,0,.82); }
+.request-dialog { position: relative; width: min(100%, 560px); max-height: 92vh; overflow: auto; padding: 28px; background: #151515; border: 1px solid #555; border-radius: 10px; }
+.request-dialog h2 { margin: 0 40px 12px 0; }
+.request-close { position: absolute; right: 16px; top: 10px; border: 0; background: transparent; color: white; font-size: 30px; cursor: pointer; }
+.request-summary { margin-bottom: 18px; color: #ccc; }
+.request-field { display: block; margin: 12px 0; }
+.request-field span { display: block; margin-bottom: 6px; }
+.request-field input, .request-field textarea { width: 100%; padding: 11px; border: 1px solid #555; border-radius: 4px; background: #222; color: white; }
+.request-feedback { margin-top: 12px; color: #fff; }
+button:disabled { opacity: .55; cursor: wait; }
