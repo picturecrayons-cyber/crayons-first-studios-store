@@ -38,7 +38,7 @@ test('Vercel API entrypoint exports the Express app', async () => {
 test('seller listings require admin review before public publication', async () => {
   const source = await readFile(new URL('../server/app.js', import.meta.url), 'utf8');
   const schema = await readFile(new URL('../db/schema.sql', import.meta.url), 'utf8');
-  assert.match(source, /listing remains private until approved/);
+  assert.match(source, /listing remains private until approved/i);
   assert.match(source, /input.status==='approved'/);
   assert.match(source, /application already reviewed/i);
   assert.match(schema, /CREATE TABLE IF NOT EXISTS seller_applications/);
