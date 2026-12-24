@@ -84,7 +84,7 @@ app.get('/api/products', async (req, res, next) => {
     const values = category ? [category] : [];
     const result = await pool.query(
       `SELECT id, title, category, description, price_paise, unit
-       FROM products WHERE active = TRUE ${category ? 'AND category = $1' : ''}
+       FROM products WHERE active = TRUE AND listing_status = 'approved' ${category ? 'AND category = $1' : ''}
        ORDER BY category, title`, values
     );
     res.json({ products: result.rows.map(p => ({ ...p, priceRupees: Number(p.price_paise) / 100 })) });
@@ -113,7 +113,7 @@ app.post('/api/admin/products', adminOnly, async (req, res, next) => {
   try {
     const input = parse(productSchema, req.body, res); if (!input) return;
     const result = await pool.query(
-      'INSERT INTO products(title, category, description, price_paise, unit, active, stock_quantity, listing_status) VALUES($1,$2,$3,$4,$5,$6,$7,'approved') RETURNING *',
+      "INSERT INTO products(title, category, description, price_paise, unit, active, stock_quantity, listing_status) VALUES($1,$2,$3,$4,$5,$6,$7,'approved') RETURNING *",
       [input.title, input.category, input.description, Math.round(input.priceRupees * 100), input.unit, input.active, input.stockQuantity]
     );
     res.status(201).json({ product: result.rows[0] });
