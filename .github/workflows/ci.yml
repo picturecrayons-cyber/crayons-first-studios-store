@@ -1,0 +1,21 @@
+name: Studio MVP CI
+on:
+  push:
+    branches: [main, feat/studio-mvp-backend-foundation]
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm install --package-lock-only --ignore-scripts
+      - run: npm install --ignore-scripts
+      - run: npm run check
+      - run: npm test
