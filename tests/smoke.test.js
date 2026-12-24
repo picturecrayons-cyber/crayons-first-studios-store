@@ -39,7 +39,7 @@ test('seller listings require admin review before public publication', async () 
   const source = await readFile(new URL('../server/app.js', import.meta.url), 'utf8');
   const schema = await readFile(new URL('../db/schema.sql', import.meta.url), 'utf8');
   assert.match(source, /listing remains private until approved/);
-  assert.match(source, /status:'approved'/);
+  assert.match(source, /input.status==='approved'/);
   assert.match(source, /application already reviewed/i);
   assert.match(schema, /CREATE TABLE IF NOT EXISTS seller_applications/);
   assert.match(schema, /listing_status TEXT NOT NULL DEFAULT 'approved'/);
