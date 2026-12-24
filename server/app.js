@@ -163,18 +163,45 @@ app.get('/api/admin/orders', adminOnly, async (_req, res, next) => {
 });
 
 app.post('/api/bookings', async (req, res, next) => {
+  let client;
   try {
     const input = parse(bookingSchema, req.body, res); if (!input) return;
     if (new Date(input.endAt) <= new Date(input.startAt)) return fail(res, 400, 'End time must be after start time.');
-    const product = await pool.query('SELECT id FROM products WHERE id=$1 AND active=TRUE AND category IN (\'rentals\', \'studio\')', [input.productId]);
-    if (!product.rowCount) return fail(res, 404, 'Bookable item not found.');
-    const result = await pool.query(
+    if (new Date(input.startAt) <= new Date()) return fail(res, 400, 'Booking start must be in the future.');
+    client = await pool.connect();
+    await client.query('BEGIN');
+    // Serialize requests for the same item to prevent simultaneous overlapping bookings.
+    await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [input.productId]);
+    const product = await client.query(
+      "SELECT id FROM products WHERE id=$1 AND active=TRUE AND category IN ('rentals', 'studio')",
+      [input.productId]
+    );
+    if (!product.rowCount) {
+      await client.query('ROLLBACK');
+      return fail(res, 404, 'Bookable item not found.');
+    }
+    const overlap = await client.query(
+      "SELECT id FROM bookings WHERE product_id=$1 AND status IN ('requested','confirmed') AND start_at < $3 AND end_at > $2 LIMIT 1",
+      [input.productId, input.startAt, input.endAt]
+    );
+    if (overlap.rowCount) {
+      await client.query('ROLLBACK');
+      return fail(res, 409, 'This time slot has already been requested. Please choose another time.');
+    }
+    const result = await client.query(
       'INSERT INTO bookings(product_id, customer_name, customer_email, customer_phone, start_at, end_at, notes) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id,status,created_at',
       [input.productId, input.customerName, input.customerEmail.toLowerCase(), input.customerPhone, input.startAt, input.endAt, input.notes]
     );
+    await client.query('COMMIT');
     res.status(201).json({ booking: result.rows[0], message: 'Booking request received. Our team will contact you to confirm availability.' });
-  } catch (err) { next(err); }
+  } catch (err) {
+    if (client) await client.query('ROLLBACK').catch(() => {});
+    next(err);
+  } finally {
+    client?.release();
+  }
 });
+
 app.post('/api/orders', async (req, res, next) => {
   try {
     const input = parse(orderSchema, req.body, res); if (!input) return;
