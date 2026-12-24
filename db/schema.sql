@@ -19,10 +19,18 @@ CREATE TABLE IF NOT EXISTS products (
   price_paise BIGINT NOT NULL CHECK (price_paise >= 0),
   unit TEXT NOT NULL DEFAULT '',
   active BOOLEAN NOT NULL DEFAULT TRUE,
+  stock_quantity INTEGER NOT NULL DEFAULT 0 CHECK (stock_quantity >= 0),
+  listing_status TEXT NOT NULL DEFAULT 'approved' CHECK (listing_status IN ('pending', 'approved', 'rejected')),
+  seller_name TEXT,
+  seller_email TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
-CREATE INDEX IF NOT EXISTS products_active_category_idx ON products(active, category);
+ALTER TABLE products ADD COLUMN IF NOT EXISTS stock_quantity INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE products ADD COLUMN IF NOT EXISTS listing_status TEXT NOT NULL DEFAULT 'approved';
+ALTER TABLE products ADD COLUMN IF NOT EXISTS seller_name TEXT;
+ALTER TABLE products ADD COLUMN IF NOT EXISTS seller_email TEXT;
+CREATE INDEX IF NOT EXISTS products_active_category_idx ON products(active, category, listing_status);
 
 CREATE TABLE IF NOT EXISTS bookings (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -51,9 +59,30 @@ CREATE TABLE IF NOT EXISTS orders (
   status TEXT NOT NULL DEFAULT 'payment_pending' CHECK (status IN ('payment_pending', 'paid', 'processing', 'fulfilled', 'cancelled', 'payment_failed')),
   payment_provider TEXT,
   payment_reference TEXT,
+  reserved_until TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS reserved_until TIMESTAMPTZ;
 CREATE INDEX IF NOT EXISTS orders_email_idx ON orders(customer_email, created_at DESC);
+CREATE INDEX IF NOT EXISTS orders_reservation_idx ON orders(status, reserved_until);
 
--- Products are intentionally not seeded with invented prices or catalogue details.
--- Admins must enter verified products, prices and availability before publishing.
+CREATE TABLE IF NOT EXISTS seller_applications (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  seller_name TEXT NOT NULL CHECK (char_length(seller_name) BETWEEN 2 AND 120),
+  seller_email TEXT NOT NULL,
+  seller_phone TEXT NOT NULL,
+  product_title TEXT NOT NULL CHECK (char_length(product_title) BETWEEN 2 AND 160),
+  category TEXT NOT NULL CHECK (category IN ('marketplace', 'store')),
+  description TEXT NOT NULL DEFAULT '',
+  asking_price_paise BIGINT NOT NULL CHECK (asking_price_paise >= 0),
+  stock_quantity INTEGER NOT NULL CHECK (stock_quantity BETWEEN 0 AND 1000000),
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'rejected')),
+  reviewer_note TEXT NOT NULL DEFAULT '',
+  product_id UUID REFERENCES products(id) ON DELETE SET NULL,
+  reviewed_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS seller_applications_status_idx ON seller_applications(status, created_at DESC);
+
+-- No sample products, invented prices, seller records or stock are seeded.
+-- Admin-entered catalogue records are approved; public seller submissions require review.
