@@ -34,7 +34,7 @@ Never commit `.env`, credentials, database URLs or JWT secrets.
 - `GET /healthz`: process health.
 - `GET /readyz`: database readiness.
 - `GET /api/products?category=rentals|studio|marketplace|store`: public active catalogue.
-- `POST /api/bookings`: create a booking request (not an availability confirmation).
+- `POST /api/bookings`: create a booking request. Same-product overlapping requested/confirmed time slots are rejected, including concurrent requests. Staff must still confirm availability and booking acceptance.
 - `POST /api/orders`: create an order enquiry in payment-pending state (no payment is taken).
 - `POST /api/admin/login`: admin sign-in.
 - `GET|POST /api/admin/products`, `PATCH|DELETE /api/admin/products/:id`: admin catalogue management.
@@ -49,11 +49,15 @@ All admin API routes require a Bearer token. The server uses parameterised SQL, 
 - `npm test`: lightweight repository smoke tests.
 - GitHub Actions runs dependency install, syntax checks and smoke tests on pushes and pull requests.
 
-## Current MVP limitations
+## Current MVP limitations and release gates
 
-- Booking requests are stored only when the selected item/time range is not already requested or confirmed. Staff must still confirm availability and booking acceptance.
-- Customer OTP/email verification is not yet configured.
-- Razorpay/payment capture, refunds, inventory/stock, booking conflict prevention, customer accounts, notifications, audit trail and production backups are not yet implemented.
+- Customer OTP/email verification and notifications are not configured.
+- Razorpay payment creation, signature verification, refunds and webhook reconciliation are not implemented. Orders remain payment-pending; no payment is collected.
+- Seller onboarding, seller-specific listing permissions and listing moderation are not implemented.
+- Inventory/stock reservation and deduction are not implemented. Do not treat an order enquiry as a stock reservation.
+- Booking requests are conflict-checked but are not confirmed bookings. Staff must review and confirm them.
+- Customer accounts, audit trail, monitoring and production backup/restore verification are not implemented.
 - No catalogue is seeded with placeholder products or prices. Admin must add verified products and prices after the database is connected.
-- Apply the schema and run database-backed integration tests before accepting real customer requests.
-- Production deployment remains on hold until complete end-to-end verification and explicit release approval.
+- Database schema migration and database-backed integration/E2E tests must pass before accepting real customer requests.
+- No Neon database or Vercel project is currently connected to this repository. The database migration has therefore not been executed against a live database.
+- Production deployment remains on hold until the remaining integrations, security review and complete end-to-end verification pass, followed by explicit release approval.
