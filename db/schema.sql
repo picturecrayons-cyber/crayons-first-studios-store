@@ -55,15 +55,5 @@ CREATE TABLE IF NOT EXISTS orders (
 );
 CREATE INDEX IF NOT EXISTS orders_email_idx ON orders(customer_email, created_at DESC);
 
--- Initial catalogue. Insert only when the corresponding title is absent.
-INSERT INTO products (title, category, description, price_paise, unit)
-SELECT v.title, v.category, v.description, v.price_paise, v.unit
-FROM (VALUES
-  ('Camera Rental Package', 'rentals', 'Professional camera kit for film and photo shoots.', 500000, '/day'),
-  ('Lighting Kit Rental', 'rentals', 'Lighting setup for studio or location shoots.', 300000, '/day'),
-  ('Studio Space - Half Day', 'studio', 'Studio space booking for a half-day shoot.', 1000000, ''),
-  ('Studio Space - Full Day', 'studio', 'Full-day studio access.', 1800000, ''),
-  ('List Your Gear / Service', 'marketplace', 'Marketplace listing enquiry.', 99900, ''),
-  ('Official T-Shirt', 'store', 'Crayons Pictures branded T-shirt.', 89900, '')
-) AS v(title, category, description, price_paise, unit)
-WHERE NOT EXISTS (SELECT 1 FROM products p WHERE p.title = v.title);
+-- Products are intentionally not seeded with invented prices or catalogue details.
+-- Admins must enter verified products, prices and availability before publishing.
