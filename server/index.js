@@ -5,7 +5,13 @@ import app from './app.js';
 const port = Number(process.env.PORT || 3000);
 
 async function start() {
-  if (process.env.ADMIN_EMAIL && process.env.ADMIN_PASSWORD) {
+  if (!process.env.ADMIN_EMAIL || !process.env.ADMIN_PASSWORD) {
+    throw new Error('ADMIN_EMAIL and ADMIN_PASSWORD must be configured before starting the API.');
+  }
+  if (process.env.ADMIN_PASSWORD.length < 14) {
+    throw new Error('ADMIN_PASSWORD must contain at least 14 characters.');
+  }
+  {
     const email = process.env.ADMIN_EMAIL.trim().toLowerCase();
     const passwordHash = await bcrypt.hash(process.env.ADMIN_PASSWORD, 12);
     await pool.query(
