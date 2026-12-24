@@ -29,10 +29,11 @@ function showDashboard() {
   loadDashboard().catch(error => showNotice(error.message, true));
 }
 async function loadDashboard() {
-  const [products, bookings, orders] = await Promise.all([
-    request('/api/admin/products'), request('/api/admin/bookings'), request('/api/admin/orders')
+  const [products, bookings, orders, sellers] = await Promise.all([
+    request('/api/admin/products'), request('/api/admin/bookings'), request('/api/admin/orders'), request('/api/admin/seller-applications')
   ]);
   renderProducts(products.products);
+  renderSellerApplications(sellers.applications);
   renderRows('#bookings-table tbody', bookings.bookings, ['customer_name', 'customer_email', 'product_title', 'start_at', 'status'], 'booking');
   renderRows('#orders-table tbody', orders.orders, ['customer_name', 'customer_email', 'product_title', 'quantity', 'total_paise', 'status'], 'order');
 }
@@ -73,7 +74,7 @@ function renderProducts(products) {
   tbody.replaceChildren();
   for (const product of products) {
     const tr = document.createElement('tr');
-    for (const value of [product.title, product.category, '₹' + Number(product.priceRupees).toLocaleString('en-IN'), product.active ? 'Active' : 'Hidden']) {
+    for (const value of [product.title, product.category, '₹' + Number(product.priceRupees).toLocaleString('en-IN'), 'Stock: ' + (product.stock_quantity ?? 0), product.active ? 'Active' : 'Hidden']) {
       const td = document.createElement('td'); td.textContent = value; tr.append(td);
     }
     const td = document.createElement('td');
@@ -109,7 +110,7 @@ $('#product-form').addEventListener('submit', async event => {
     await request('/api/admin/products', { method: 'POST', body: JSON.stringify({
       title: $('#product-title').value, category: $('#product-category').value,
       priceRupees: Number($('#product-price').value), description: $('#product-description').value,
-      unit: $('#product-unit').value, active: true
+      unit: $('#product-unit').value, stockQuantity: Number($('#product-stock').value), active: true
     }) });
     event.target.reset(); await loadDashboard(); showNotice('Product saved.');
   } catch (error) { showNotice(error.message, true); }
@@ -117,3 +118,33 @@ $('#product-form').addEventListener('submit', async event => {
 });
 $('#logout-button').addEventListener('click', () => { sessionStorage.removeItem(TOKEN_KEY); showLogin(); });
 if (token()) showDashboard(); else showLogin();
+
+function renderSellerApplications(applications) {
+  const tbody = $('#seller-table tbody');
+  tbody.replaceChildren();
+  for (const application of applications) {
+    const tr = document.createElement('tr');
+    for (const value of [application.seller_name, application.product_title, application.category,
+      '₹' + (Number(application.asking_price_paise) / 100).toLocaleString('en-IN'),
+      application.stock_quantity, application.status]) {
+      const td = document.createElement('td'); td.textContent = value; tr.append(td);
+    }
+    const action = document.createElement('td');
+    if (application.status === 'pending') {
+      for (const status of ['approved', 'rejected']) {
+        const button = document.createElement('button');
+        button.className = 'btn-sm'; button.textContent = status;
+        button.addEventListener('click', async () => {
+          try {
+            await request('/api/admin/seller-applications/' + application.id + '/review', {
+              method: 'PATCH', body: JSON.stringify({ status, reviewerNote: '' })
+            });
+            await loadDashboard();
+          } catch (error) { showNotice(error.message, true); }
+        });
+        action.append(button);
+      }
+    }
+    tr.append(action); tbody.append(tr);
+  }
+}
