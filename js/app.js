@@ -146,3 +146,28 @@ async function loadProducts() {
 }
 
 document.addEventListener('DOMContentLoaded', loadProducts);
+
+const sellerForm = document.getElementById('seller-form');
+sellerForm?.addEventListener('submit', async event => {
+  event.preventDefault();
+  const button = sellerForm.querySelector('button[type="submit"]');
+  const feedback = document.getElementById('seller-feedback');
+  button.disabled = true;
+  feedback.textContent = 'Submitting…';
+  const data = Object.fromEntries(new FormData(sellerForm).entries());
+  data.askingPriceRupees = Number(data.askingPriceRupees);
+  data.stockQuantity = Number(data.stockQuantity);
+  try {
+    const response = await fetch(API_BASE + '/api/seller-applications', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data)
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || 'Unable to submit listing.');
+    feedback.textContent = result.message;
+    sellerForm.reset();
+  } catch (error) {
+    feedback.textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+});
