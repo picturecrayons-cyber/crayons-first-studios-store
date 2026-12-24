@@ -26,7 +26,8 @@ const productSchema = z.object({
   description: z.string().trim().max(2000).default(''),
   priceRupees: z.number().finite().min(0).max(100000000),
   unit: z.string().trim().max(40).default(''),
-  active: z.boolean().default(true)
+  active: z.boolean().default(true),
+  stockQuantity: z.number().int().min(0).max(1000000).default(0)
 });
 const contactSchema = z.object({
   customerName: z.string().trim().min(2).max(120),
@@ -43,6 +44,7 @@ const orderSchema = contactSchema.extend({
   productId: uuidSchema,
   quantity: z.number().int().min(1).max(100)
 });
+const sellerApplicationSchema = z.object({ sellerName:z.string().trim().min(2).max(120), sellerEmail:emailSchema, sellerPhone:z.string().trim().min(7).max(25), productTitle:z.string().trim().min(2).max(160), category:z.enum(['marketplace','store']), description:z.string().trim().max(2000).default(''), askingPriceRupees:z.number().finite().min(0).max(100000000), stockQuantity:z.number().int().min(0).max(1000000) });
 
 function fail(res, status, message) {
   return res.status(status).json({ error: message });
@@ -111,8 +113,8 @@ app.post('/api/admin/products', adminOnly, async (req, res, next) => {
   try {
     const input = parse(productSchema, req.body, res); if (!input) return;
     const result = await pool.query(
-      'INSERT INTO products(title, category, description, price_paise, unit, active) VALUES($1,$2,$3,$4,$5,$6) RETURNING *',
-      [input.title, input.category, input.description, Math.round(input.priceRupees * 100), input.unit, input.active]
+      'INSERT INTO products(title, category, description, price_paise, unit, active, stock_quantity, listing_status) VALUES($1,$2,$3,$4,$5,$6,$7,'approved') RETURNING *',
+      [input.title, input.category, input.description, Math.round(input.priceRupees * 100), input.unit, input.active, input.stockQuantity]
     );
     res.status(201).json({ product: result.rows[0] });
   } catch (err) { next(err); }
@@ -126,8 +128,8 @@ app.patch('/api/admin/products/:id', adminOnly, async (req, res, next) => {
     const p = { ...current.rows[0], ...input };
     const price = input.priceRupees === undefined ? Number(current.rows[0].price_paise) : Math.round(input.priceRupees * 100);
     const result = await pool.query(
-      'UPDATE products SET title=$2, category=$3, description=$4, price_paise=$5, unit=$6, active=$7, updated_at=NOW() WHERE id=$1 RETURNING *',
-      [id, p.title, p.category, p.description, price, p.unit, p.active]
+      'UPDATE products SET title=$2, category=$3, description=$4, price_paise=$5, unit=$6, active=$7, stock_quantity=$8, updated_at=NOW() WHERE id=$1 RETURNING *',
+      [id, p.title, p.category, p.description, price, p.unit, p.active, p.stockQuantity ?? current.rows[0].stock_quantity]
     );
     res.json({ product: result.rows[0] });
   } catch (err) { next(err); }
@@ -140,6 +142,35 @@ app.delete('/api/admin/products/:id', adminOnly, async (req, res, next) => {
     res.json({ success: true });
   } catch (err) { next(err); }
 });
+app.post('/api/seller-applications', async (req, res, next) => {
+  try {
+    const input=parse(sellerApplicationSchema,req.body,res); if(!input)return;
+    const result=await pool.query('INSERT INTO seller_applications(seller_name,seller_email,seller_phone,product_title,category,description,asking_price_paise,stock_quantity) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id,status,created_at',[input.sellerName,input.sellerEmail.toLowerCase(),input.sellerPhone,input.productTitle,input.category,input.description,Math.round(input.askingPriceRupees*100),input.stockQuantity]);
+    res.status(201).json({application:result.rows[0],message:'Seller application received. Listing remains private until approved.'});
+  } catch(err){next(err);}
+});
+app.get('/api/admin/seller-applications',adminOnly,async(_req,res,next)=>{
+  try{const result=await pool.query('SELECT * FROM seller_applications ORDER BY created_at DESC LIMIT 300');res.json({applications:result.rows});}catch(err){next(err);}
+});
+app.patch('/api/admin/seller-applications/:id/review',adminOnly,async(req,res,next)=>{
+  const client=await pool.connect();
+  try{
+    const id=parse(uuidSchema,req.params.id,res);if(!id)return;
+    const input=parse(z.object({status:z.enum(['approved','rejected']),reviewerNote:z.string().trim().max(1000).default('')}),req.body,res);if(!input)return;
+    await client.query('BEGIN');
+    const found=await client.query('SELECT * FROM seller_applications WHERE id=$1 FOR UPDATE',[id]);
+    if(!found.rowCount){await client.query('ROLLBACK');return fail(res,404,'Seller application not found.');}
+    const a=found.rows[0];if(a.status!=='pending'){await client.query('ROLLBACK');return fail(res,409,'Application already reviewed.');}
+    let productId=null;
+    if(input.status==='approved'){
+      const product=await client.query("INSERT INTO products(title,category,description,price_paise,active,stock_quantity,listing_status,seller_name,seller_email) VALUES($1,$2,$3,$4,TRUE,$5,'approved',$6,$7) RETURNING id",[a.product_title,a.category,a.description,a.asking_price_paise,a.stock_quantity,a.seller_name,a.seller_email]);
+      productId=product.rows[0].id;
+    }
+    const updated=await client.query('UPDATE seller_applications SET status=$2,reviewer_note=$3,product_id=$4,reviewed_at=NOW() WHERE id=$1 RETURNING id,status,product_id,reviewed_at',[id,input.status,input.reviewerNote,productId]);
+    await client.query('COMMIT');res.json({application:updated.rows[0]});
+  }catch(err){await client.query('ROLLBACK').catch(()=>{});next(err);}finally{client.release();}
+});
+
 app.get('/api/admin/bookings', adminOnly, async (_req, res, next) => {
   try {
     const result = await pool.query('SELECT b.*, p.title AS product_title FROM bookings b LEFT JOIN products p ON p.id=b.product_id ORDER BY b.start_at DESC LIMIT 300');
@@ -203,17 +234,22 @@ app.post('/api/bookings', async (req, res, next) => {
 });
 
 app.post('/api/orders', async (req, res, next) => {
+  const client=await pool.connect();
   try {
-    const input = parse(orderSchema, req.body, res); if (!input) return;
-    const product = await pool.query('SELECT id, price_paise FROM products WHERE id=$1 AND active=TRUE AND category IN (\'store\', \'marketplace\')', [input.productId]);
-    if (!product.rowCount) return fail(res, 404, 'Order item not found.');
-    const unitPrice = Number(product.rows[0].price_paise);
-    const result = await pool.query(
-      'INSERT INTO orders(product_id, customer_name, customer_email, customer_phone, quantity, unit_price_paise, total_paise) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id,status,total_paise,created_at',
-      [input.productId, input.customerName, input.customerEmail.toLowerCase(), input.customerPhone, input.quantity, unitPrice, unitPrice * input.quantity]
-    );
-    res.status(201).json({ order: result.rows[0], message: 'Order created. Payment integration is not enabled yet; no payment has been collected.' });
-  } catch (err) { next(err); }
+    const input=parse(orderSchema,req.body,res);if(!input)return;
+    await client.query('BEGIN');
+    const expired=await client.query("SELECT id,product_id,quantity FROM orders WHERE status='payment_pending' AND reserved_until<=NOW() FOR UPDATE SKIP LOCKED");
+    for(const order of expired.rows){
+      if(order.product_id)await client.query('UPDATE products SET stock_quantity=stock_quantity+$2 WHERE id=$1',[order.product_id,order.quantity]);
+      await client.query("UPDATE orders SET status='payment_failed' WHERE id=$1",[order.id]);
+    }
+    const product=await client.query("UPDATE products SET stock_quantity=stock_quantity-$2 WHERE id=$1 AND active=TRUE AND listing_status='approved' AND category IN ('store','marketplace') AND stock_quantity >= $2 RETURNING id,price_paise",[input.productId,input.quantity]);
+    if(!product.rowCount){await client.query('ROLLBACK');return fail(res,409,'Item unavailable or insufficient stock.');}
+    const unitPrice=Number(product.rows[0].price_paise);
+    const result=await client.query("INSERT INTO orders(product_id,customer_name,customer_email,customer_phone,quantity,unit_price_paise,total_paise,reserved_until) VALUES($1,$2,$3,$4,$5,$6,$7,NOW()+INTERVAL '30 minutes') RETURNING id,status,total_paise,reserved_until,created_at",[input.productId,input.customerName,input.customerEmail.toLowerCase(),input.customerPhone,input.quantity,unitPrice,unitPrice*input.quantity]);
+    await client.query('COMMIT');
+    res.status(201).json({order:result.rows[0],message:'Order request created. Stock is reserved for 30 minutes. No payment has been collected.'});
+  }catch(err){await client.query('ROLLBACK').catch(()=>{});next(err);}finally{client.release();}
 });
 
 app.use((err, _req, res, _next) => {
